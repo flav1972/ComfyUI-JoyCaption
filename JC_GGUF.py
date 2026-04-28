@@ -12,6 +12,7 @@ import sys
 import gc
 import os
 from huggingface_hub import hf_hub_download
+from comfy.utils import ProgressBar
 
 class ModelLoadError(Exception):
     pass
@@ -259,10 +260,13 @@ class JC_GGUF:
 
             prompt_text = build_prompt(prompt_style, caption_length, extra_options[0] if extra_options else [], extra_options[1] if extra_options else "{NAME}")
 
-            print(f"JoyCaption GGUF: Generating caption for {image.shape[0]} image(s)...")
+            total = image.shape[0]
+            print(f"JoyCaption GGUF: Generating caption for {total} image(s)...")
+            pbar = ProgressBar(total)
             with torch.inference_mode():
                 responses = []
-                for i in range(image.shape[0]):
+                for i in range(total):
+                    print(f"JoyCaption GGUF: [{i+1}/{total}] processing image...", flush=True)
                     pil_image = ToPILImage()(image[i].permute(2, 0, 1))
                     resp = self.predictor.generate(
                         image=pil_image,
@@ -274,7 +278,11 @@ class JC_GGUF:
                         top_k=MODEL_SETTINGS["default_top_k"],
                     )
                     # Flatten internal newlines: one caption per line in final output
-                    responses.append(" ".join(resp.splitlines()).strip())
+                    flat = " ".join(resp.splitlines()).strip()
+                    responses.append(flat)
+                    preview = flat[:120] + ("..." if len(flat) > 120 else "")
+                    print(f"JoyCaption GGUF: [{i+1}/{total}] caption: {preview}", flush=True)
+                    pbar.update(1)
                 response = "\n".join(responses)
             print(f"JoyCaption GGUF: Caption generation completed ({len(responses)} captions)")
 
@@ -356,8 +364,12 @@ class JC_GGUF_adv:
             prompt = custom_prompt if custom_prompt.strip() else build_prompt(prompt_style, caption_length, extra_options[0] if extra_options else [], extra_options[1] if extra_options else "{NAME}")
             system_prompt = MODEL_SETTINGS["default_system_prompt"]
             
+            total = image.shape[0]
+            print(f"JoyCaption GGUF (adv): Generating caption for {total} image(s)...")
+            pbar = ProgressBar(total)
             responses = []
-            for i in range(image.shape[0]):
+            for i in range(total):
+                print(f"JoyCaption GGUF (adv): [{i+1}/{total}] processing image...", flush=True)
                 pil_image = ToPILImage()(image[i].permute(2, 0, 1))
                 resp = self.predictor.generate(
                     image=pil_image,
@@ -368,7 +380,11 @@ class JC_GGUF_adv:
                     top_p=top_p,
                     top_k=top_k,
                 )
-                responses.append(" ".join(resp.splitlines()).strip())
+                flat = " ".join(resp.splitlines()).strip()
+                responses.append(flat)
+                preview = flat[:120] + ("..." if len(flat) > 120 else "")
+                print(f"JoyCaption GGUF (adv): [{i+1}/{total}] caption: {preview}", flush=True)
+                pbar.update(1)
             response = "\n".join(responses)
 
             if memory_management == "Clear After Run":
