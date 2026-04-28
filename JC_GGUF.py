@@ -259,19 +259,24 @@ class JC_GGUF:
 
             prompt_text = build_prompt(prompt_style, caption_length, extra_options[0] if extra_options else [], extra_options[1] if extra_options else "{NAME}")
 
-            print("JoyCaption GGUF: Generating caption...")
+            print(f"JoyCaption GGUF: Generating caption for {image.shape[0]} image(s)...")
             with torch.inference_mode():
-                pil_image = ToPILImage()(image[0].permute(2, 0, 1))
-                response = self.predictor.generate(
-                    image=pil_image,
-                    system=MODEL_SETTINGS["default_system_prompt"],
-                    prompt=prompt_text,
-                    max_new_tokens=MODEL_SETTINGS["default_max_tokens"],
-                    temperature=MODEL_SETTINGS["default_temperature"],
-                    top_p=MODEL_SETTINGS["default_top_p"],
-                    top_k=MODEL_SETTINGS["default_top_k"],
-                )
-            print("JoyCaption GGUF: Caption generation completed")
+                responses = []
+                for i in range(image.shape[0]):
+                    pil_image = ToPILImage()(image[i].permute(2, 0, 1))
+                    resp = self.predictor.generate(
+                        image=pil_image,
+                        system=MODEL_SETTINGS["default_system_prompt"],
+                        prompt=prompt_text,
+                        max_new_tokens=MODEL_SETTINGS["default_max_tokens"],
+                        temperature=MODEL_SETTINGS["default_temperature"],
+                        top_p=MODEL_SETTINGS["default_top_p"],
+                        top_k=MODEL_SETTINGS["default_top_k"],
+                    )
+                    # Flatten internal newlines: one caption per line in final output
+                    responses.append(" ".join(resp.splitlines()).strip())
+                response = "\n".join(responses)
+            print(f"JoyCaption GGUF: Caption generation completed ({len(responses)} captions)")
 
             if memory_management == "Clear After Run":
                 del self.predictor
@@ -351,16 +356,20 @@ class JC_GGUF_adv:
             prompt = custom_prompt if custom_prompt.strip() else build_prompt(prompt_style, caption_length, extra_options[0] if extra_options else [], extra_options[1] if extra_options else "{NAME}")
             system_prompt = MODEL_SETTINGS["default_system_prompt"]
             
-            pil_image = ToPILImage()(image[0].permute(2, 0, 1))
-            response = self.predictor.generate(
-                image=pil_image,
-                system=system_prompt,
-                prompt=prompt,
-                max_new_tokens=max_new_tokens,
-                temperature=temperature,
-                top_p=top_p,
-                top_k=top_k,
-            )
+            responses = []
+            for i in range(image.shape[0]):
+                pil_image = ToPILImage()(image[i].permute(2, 0, 1))
+                resp = self.predictor.generate(
+                    image=pil_image,
+                    system=system_prompt,
+                    prompt=prompt,
+                    max_new_tokens=max_new_tokens,
+                    temperature=temperature,
+                    top_p=top_p,
+                    top_k=top_k,
+                )
+                responses.append(" ".join(resp.splitlines()).strip())
+            response = "\n".join(responses)
 
             if memory_management == "Clear After Run":
                 del self.predictor
