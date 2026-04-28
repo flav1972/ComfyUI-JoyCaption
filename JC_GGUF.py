@@ -264,7 +264,7 @@ class JC_GGUF:
             print(f"JoyCaption GGUF: Generating caption for {total} image(s)...")
             pbar = ProgressBar(total)
             with torch.inference_mode():
-                responses = []
+                responses_raw = []
                 for i in range(total):
                     print(f"JoyCaption GGUF: [{i+1}/{total}] processing image...", flush=True)
                     pil_image = ToPILImage()(image[i].permute(2, 0, 1))
@@ -277,14 +277,16 @@ class JC_GGUF:
                         top_p=MODEL_SETTINGS["default_top_p"],
                         top_k=MODEL_SETTINGS["default_top_k"],
                     )
-                    # Flatten internal newlines: one caption per line in final output
-                    flat = " ".join(resp.splitlines()).strip()
-                    responses.append(flat)
-                    preview = flat[:120] + ("..." if len(flat) > 120 else "")
-                    print(f"JoyCaption GGUF: [{i+1}/{total}] caption: {preview}", flush=True)
+                    responses_raw.append(resp)
+                    preview = " ".join(resp.splitlines()).strip()[:120]
+                    print(f"JoyCaption GGUF: [{i+1}/{total}] caption: {preview}...", flush=True)
                     pbar.update(1)
-                response = "\n".join(responses)
-            print(f"JoyCaption GGUF: Caption generation completed ({len(responses)} captions)")
+                # Single image: preserve multiline. Multi: flatten + join 1-per-line.
+                if total == 1:
+                    response = responses_raw[0].strip()
+                else:
+                    response = "\n".join(" ".join(r.splitlines()).strip() for r in responses_raw)
+            print(f"JoyCaption GGUF: Caption generation completed ({len(responses_raw)} captions)")
 
             if memory_management == "Clear After Run":
                 del self.predictor
@@ -367,7 +369,7 @@ class JC_GGUF_adv:
             total = image.shape[0]
             print(f"JoyCaption GGUF (adv): Generating caption for {total} image(s)...")
             pbar = ProgressBar(total)
-            responses = []
+            responses_raw = []
             for i in range(total):
                 print(f"JoyCaption GGUF (adv): [{i+1}/{total}] processing image...", flush=True)
                 pil_image = ToPILImage()(image[i].permute(2, 0, 1))
@@ -380,12 +382,15 @@ class JC_GGUF_adv:
                     top_p=top_p,
                     top_k=top_k,
                 )
-                flat = " ".join(resp.splitlines()).strip()
-                responses.append(flat)
-                preview = flat[:120] + ("..." if len(flat) > 120 else "")
-                print(f"JoyCaption GGUF (adv): [{i+1}/{total}] caption: {preview}", flush=True)
+                responses_raw.append(resp)
+                preview = " ".join(resp.splitlines()).strip()[:120]
+                print(f"JoyCaption GGUF (adv): [{i+1}/{total}] caption: {preview}...", flush=True)
                 pbar.update(1)
-            response = "\n".join(responses)
+            # Single image: preserve multiline. Multi: flatten + join 1-per-line.
+            if total == 1:
+                response = responses_raw[0].strip()
+            else:
+                response = "\n".join(" ".join(r.splitlines()).strip() for r in responses_raw)
 
             if memory_management == "Clear After Run":
                 del self.predictor
